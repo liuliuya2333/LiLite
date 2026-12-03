@@ -52,6 +52,7 @@ LiLite is a native third-party Bilibili client for iOS and iPadOS, built with Sw
 |---|---|
 | [AltStore](https://altstore.io) / [SideStore](https://sidestore.io) | 免费 Apple ID 即可，7 天后需刷新签名 |
 | [Sideloadly](https://sideloadly.io) | 电脑端签名安装，支持免费或付费开发者账号 |
+| [BeamIPA](https://beamipa.app/install?repo=liuliuya2333/LiLite) | macOS 原生无线签名安装，支持一键拉取 GitHub Releases 并追踪 7 天续签 |
 | [TrollStore](https://github.com/opa334/TrollStore) | 支持的系统版本可永久安装 |
 
 - 支持 iOS 17+。
