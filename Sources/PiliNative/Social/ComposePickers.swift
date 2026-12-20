@@ -118,6 +118,5 @@ struct MentionChooser: View {
   private func finish(_ people: [Creator]) {
     guard uid == accounts.state.active else { return }
     choose(people)
-    dismiss()
   }
 }
