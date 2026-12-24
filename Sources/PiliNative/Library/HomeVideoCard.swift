@@ -38,6 +38,7 @@ struct HomeVideoCard: View {
           }
         }
         .overlay(alignment: .bottom) { stats }
+        .coverProgress(video.watchFraction)
         .clipped()
         .cardZoomCover(radius: HomeCardStyle.radius)
       VStack(alignment: .leading, spacing: 6) {

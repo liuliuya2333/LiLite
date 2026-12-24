@@ -47,6 +47,7 @@ struct LaterMedia: Decodable, Identifiable {
     if is_pugv == true { return "课堂" }
     return nil
   }
+  var watchFraction: Double? { WatchPosition(progress).fraction(of: duration) }
   var progressText: String? {
     guard let progress, progress != 0 else { return nil }
     if progress == -1 { return "已看完" }

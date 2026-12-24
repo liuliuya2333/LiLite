@@ -948,6 +948,7 @@ private struct VideoShelf: View, Equatable {
                     .padding(featured ? 12 : 8)
                 }
               }
+              .coverProgress(v.watchFraction)
               .clipShape(RoundedRectangle(cornerRadius: featured ? NativeGlass.panelRadius : NativeGlass.cardRadius, style: .continuous))
               .cardZoomCover(radius: featured ? NativeGlass.panelRadius : NativeGlass.cardRadius)
             VStack(alignment: .leading, spacing: 4) {

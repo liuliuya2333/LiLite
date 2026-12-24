@@ -12,7 +12,8 @@ extension BiliAPI {
         items: response.items.map { v in
           .init(
             id: v.id, title: v.name, caption: v.caption, cover: v.cover,
-            target: v.route.map(ProfileShelfItem.Target.link) ?? .unavailable(v.id))
+            target: v.route.map(ProfileShelfItem.Target.link) ?? .unavailable(v.id),
+            progress: v.watchFraction)
         }, next: response.next, reportedTotal: response.reportedTotal)
     case .favorite, .subscribed:
       struct PageData: Decodable {

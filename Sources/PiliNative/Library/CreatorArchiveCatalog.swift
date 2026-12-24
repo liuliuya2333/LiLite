@@ -20,6 +20,7 @@ enum CreatorArchiveCatalog {
     let bvid: String?, aid: Int64?, title: String?, pic: String?, author: String?, duration: Int?,
       length: String?
     var play: Int? = nil, video_review: Int? = nil, created: Int64? = nil
+    let playback_position: WatchPosition?
     /// Collections and series report counts under `stat` and the date as `pubdate`.
     struct Stat: Decodable {
       let view: Int?, danmaku: Int?
@@ -49,9 +50,11 @@ enum CreatorArchiveCatalog {
           guard parts.dropFirst().allSatisfy({ $0 < 60 }) else { return nil }
           return parts.reduce(0) { $0 * 60 + $1 }
         }
-      return .preview(
+      var video = Video.preview(
         id: b, title: title ?? b, cover: pic ?? "", author: author, duration: time,
         views: play ?? stat?.view, danmaku: video_review ?? stat?.danmaku, published: created ?? pubdate)
+      video.playback_position = playback_position
+      return video
     }
   }
   private struct Button: Decodable { let text: String?, uri: String? }
@@ -97,12 +100,13 @@ enum CreatorArchiveCatalog {
           "sort_reverse": String(scope.reverse),
         ], expectedAccount: scope.owners.history, as: Payload.self)
     case .series(let mid, let sid):
+      var fields = [
+        "mid": String(mid), "series_id": String(sid), "pn": String(pn), "ps": String(size),
+        "sort": scope.reverse ? "asc" : "desc",
+      ]
+      if !scope.owners.history.isEmpty { fields["current_mid"] = scope.owners.history }
       r = try await api.read(
-        "/x/series/archives",
-        [
-          "mid": String(mid), "series_id": String(sid), "pn": String(pn), "ps": String(size),
-          "sort": scope.reverse ? "asc" : "desc",
-        ], expectedAccount: scope.owners.history, as: Payload.self)
+        "/x/series/archives", fields, expectedAccount: scope.owners.history, as: Payload.self)
     }
     try Task.checkCancellation()
     let all = r.list?.vlist ?? r.archives ?? []

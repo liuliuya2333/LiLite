@@ -136,7 +136,7 @@ enum CloudEntry: Identifiable {
     case .video(let v):
       MediaRow(
         cover: v.cover, title: v.title, duration: v.duration.map { clockText(Double($0)) },
-        subtitle: v.owner?.name,
+        progress: v.watchFraction, subtitle: v.owner?.name,
         detail: MediaStats.line(views: v.stat?.view, danmaku: v.stat?.danmaku))
     case .sharedItem(let r):
       MediaRow(
@@ -152,11 +152,9 @@ struct LaterLabel: View {
   let media: LaterMedia
   var body: some View {
     let length = media.duration.flatMap { $0 > 0 ? Double($0) : nil }
-    let watched: Double? = media.progress == -1 ? 1
-      : media.progress.flatMap { p in length.map { p > 0 ? Double(p) / $0 : 0 } }
     MediaRow(
       cover: media.cover, title: media.name, badge: media.badge,
-      duration: length.map { clockText($0) }, progress: watched,
+      duration: length.map { clockText($0) }, progress: media.watchFraction,
       subtitle: [media.owner?.name, media.subtitle].compactMap { $0 }.filter { !$0.isEmpty }
         .joined(separator: " · "),
       detail: MediaStats.line(

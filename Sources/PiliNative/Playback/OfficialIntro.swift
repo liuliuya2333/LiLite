@@ -326,6 +326,7 @@ struct IntroRelateRow: View {
               .padding(d(5))
           }
         }
+        .coverProgress(video.watchFraction)
         .clipShape(RoundedRectangle(cornerRadius: d(4), style: .continuous))
         .cardZoomCover(radius: d(4))
       VStack(alignment: .leading, spacing: 0) {

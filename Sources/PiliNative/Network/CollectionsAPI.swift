@@ -96,6 +96,7 @@ extension BiliAPI {
         let cover: String?
         let author_name: String?
         let duration: Int?
+        let progress: WatchPosition?
       }
       let list: [Row]?
       let cursor: Cursor?
@@ -120,6 +121,7 @@ extension BiliAPI {
         id: id, title: row.title ?? id, cover: row.cover ?? "", author: row.author_name,
         duration: row.duration)
       item.aid = row.history?.oid
+      item.progress = row.progress
       if let kid = row.kid, let business = row.history?.business {
         item.historyKey = "\(business)_\(kid)"
       }

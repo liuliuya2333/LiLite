@@ -274,6 +274,7 @@ struct Rankings: View {
         MediaRow(
           cover: v.cover, title: v.title,
           duration: v.duration.map { clockText(Double($0)) },
+          progress: v.watchFraction,
           subtitle: v.owner?.name,
           detail: MediaStats.line(views: v.stat?.view, danmaku: v.stat?.danmaku))
       }.buttonStyle(.plain).archiveCover(v)

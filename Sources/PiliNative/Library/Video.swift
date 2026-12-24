@@ -47,6 +47,11 @@ struct Video: Decodable, Identifiable, Hashable {
   let desc: String?
   let cid: Int64?
   let pages: [Part]?
+  var progress: WatchPosition? = nil
+  var playback_position: WatchPosition? = nil
+  var watchFraction: Double? {
+    playback_position?.percentFraction ?? progress?.fraction(of: duration)
+  }
   var id: String { bvid }
   var cover: URL? { httpsURL(pic) }
   struct Owner: Decodable, Hashable {
