@@ -166,8 +166,10 @@ extension CreatorCursorMedia {
   var key: Int64? { archive ?? (bv_id ?? bvid).flatMap(ArchiveNumber.av) }
   var video: Video? {
     guard playable, let k = key, k > 0, let b = ArchiveNumber.bv(k) else { return nil }
-    return .preview(
+    var video = Video.preview(
       id: b, title: title ?? b, cover: cover ?? "", author: upper?.name, duration: duration,
       views: cnt_info?.play, danmaku: cnt_info?.danmaku, published: pubtime)
+    video.progress_percent = progress_percent
+    return video
   }
 }

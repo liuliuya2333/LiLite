@@ -4,7 +4,10 @@ private struct CreatorCursorPage: Decodable {
   struct Entry: Decodable, Identifiable {
     struct Part: Decodable { let id: ServiceID? }
     let resource: ServiceID?, pages: [Part]?, bvid: String?, title: String?, cover: String?, duration: Int?, index: Int?
-    enum CodingKeys: String, CodingKey { case resource = "id", bvid = "bv_id", pages, title, cover, duration, index }
+    let progress_percent: WatchPosition?
+    enum CodingKeys: String, CodingKey {
+      case resource = "id", bvid = "bv_id", pages, title, cover, duration, index, progress_percent
+    }
     var aid: Int64? { resource?.number ?? bvid.flatMap(ArchiveNumber.av) }
     var id: String { bvid ?? aid.flatMap(ArchiveNumber.bv) ?? "" }
     var firstPart: Int64? { pages?.first?.id?.number.flatMap { $0 > 0 ? $0 : nil } }
@@ -37,11 +40,14 @@ struct CreatorVideoPanel: View {
         if previous { Button("载入前面的投稿") { Task { await load(.newer) } }.disabled(busy) }
         ForEach(rows) { row in
           Button {
-            choose(.preview(id: row.id, title: row.title ?? name, cover: row.cover ?? "", author: name, duration: row.duration),
-              row.firstPart)
+            var video = Video.preview(
+              id: row.id, title: row.title ?? name, cover: row.cover ?? "", author: name, duration: row.duration)
+            video.progress_percent = row.progress_percent
+            choose(video, row.firstPart)
           } label: {
             MediaRow(cover: row.cover.flatMap(httpsURL), title: row.title ?? row.id,
-              duration: row.duration.map { clockText(Double($0)) }, thumbWidth: 120) {
+              duration: row.duration.map { clockText(Double($0)) },
+              progress: row.progress_percent?.percentFraction, thumbWidth: 120) {
               if row.id == current {
                 Image(systemName: "waveform").foregroundStyle(.tint).accessibilityLabel("正在播放")
               }

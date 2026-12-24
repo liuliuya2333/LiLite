@@ -502,6 +502,7 @@ struct SeasonEpisodeStrip: View {
 private struct SeasonThumb: View {
   let url: URL?
   var duration: String? = nil
+  var progress: Double? = nil
   var badge: String? = nil
   let width: CGFloat
   var body: some View {
@@ -510,6 +511,7 @@ private struct SeasonThumb: View {
       Color(uiColor: .secondarySystemFill)
     }
     .frame(width: width, height: (width * 9 / 16).rounded())
+    .coverProgress(progress)
     .clipShape(shape)
     .overlay(alignment: .bottomTrailing) {
       if let duration {
@@ -542,7 +544,8 @@ private struct SeasonExtraStrip: View {
               seasonPick(e, current: current, busy: $busy, issue: $issue, pick: pick)
             } label: {
               VStack(alignment: .leading, spacing: 6) {
-                SeasonThumb(url: e.cover.flatMap(httpsURL), duration: SeasonEpisodeText.duration(e), width: 150)
+                SeasonThumb(url: e.cover.flatMap(httpsURL), duration: SeasonEpisodeText.duration(e),
+                  progress: e.watchFraction, width: 150)
                   .overlay { if busy == e.id { ProgressView().tint(.white) } }
                 Text(SeasonEpisodeText.full(e)).font(.subheadline).lineLimit(2)
                   .multilineTextAlignment(.leading)
@@ -759,7 +762,8 @@ private struct SeasonExtrasPage: View {
             tap(e)
           } label: {
             HStack(alignment: .top, spacing: 12) {
-              SeasonThumb(url: e.cover.flatMap(httpsURL), duration: SeasonEpisodeText.duration(e), width: 146)
+              SeasonThumb(url: e.cover.flatMap(httpsURL), duration: SeasonEpisodeText.duration(e),
+                progress: e.watchFraction, width: 146)
                 .overlay { if busy == e.id { ProgressView().tint(.white) } }
               Text(SeasonEpisodeText.full(e)).font(.subheadline).lineLimit(3)
                 .multilineTextAlignment(.leading)

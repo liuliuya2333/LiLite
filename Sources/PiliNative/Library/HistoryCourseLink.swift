@@ -7,6 +7,7 @@ struct HistoryCourseLink: View {
   private var reader: String { accounts.state.owner(.role(.heartbeat)) ?? "" }
   @State private var observedEpisode: Int64?
   @State private var observedSeconds: Double?
+  @State private var studyByLesson = [Int64: CourseCatalog.Study]()
   @State private var course: CourseDetail.Course?
   @State private var issue: String?
   @State private var refresh = 0
@@ -20,7 +21,7 @@ struct HistoryCourseLink: View {
             episode: item, course: true,
             initialSeconds: seconds ?? observedSeconds,
             sequence: course.groups.first { $0.episodes.contains(where: { $0.id == item.id }) }?
-              .episodes ?? course.lessons, seasonTitle: course.title,
+              .episodes ?? course.lessons, studyByLesson: studyByLesson, seasonTitle: course.title,
             seasonID: course.season_id)
         } else {
           ContentUnavailableView("此课时暂不可播放", systemImage: "lock")
@@ -36,6 +37,7 @@ struct HistoryCourseLink: View {
       course = nil
       observedEpisode = nil
       observedSeconds = nil
+      studyByLesson = [:]
       issue = nil
       do {
         let value = try await BiliAPI.shared.courseCatalog(
@@ -52,10 +54,9 @@ struct HistoryCourseLink: View {
         }
         let chosen = byEpisode ? id : history?.user_status?.progress?.last_ep_id
         observedEpisode = chosen
-        if let entry = value.preferred(episode: chosen, aid: aid, useSaved: false),
-          let hist = history?.lessons.first(where: { $0.id == entry.id })
-        {
-          observedSeconds = history?.continueSeconds(for: hist)
+        studyByLesson = history?.studyByLesson ?? [:]
+        if let entry = value.preferred(episode: chosen, aid: aid, useSaved: false) {
+          observedSeconds = studyByLesson[entry.id]?.seconds
         }
         course = value
         issue = nil

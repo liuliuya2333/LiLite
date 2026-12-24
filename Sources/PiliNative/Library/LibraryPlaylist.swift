@@ -34,7 +34,8 @@ extension CloudEntry {
     switch self {
     case .later(let item): item.watchFraction
     case .video(let video): video.watchFraction
-    case .sharedItem, .favorite: nil
+    case .sharedItem(let item): item.watchFraction
+    case .favorite: nil
     }
   }
   var queueSubtitle: String {

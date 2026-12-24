@@ -9,8 +9,10 @@ extension VideoCollection.Part {
 extension VideoCollection.Entry {
   func playable(by owner: String?) -> Video? {
     guard let b = bvid, !b.isEmpty else { return nil }
-    return .preview(
+    var video = Video.preview(
       id: b, title: title ?? b, cover: arc?.pic ?? "", author: owner, duration: arc?.duration)
+    video.progress_percent = progress_percent
+    return video
   }
 }
 /// A collection opened from the intro's "合集 ·" row where there is no panel host (a sheet): the
@@ -206,6 +208,7 @@ struct ArchiveCollectionList: View {
                   .padding(d(4))
               }
             }
+            .coverProgress(video.watchFraction)
             .clipShape(RoundedRectangle(cornerRadius: d(4), style: .continuous))
           VStack(alignment: .leading, spacing: 0) {
             Text(video.title).officialFont(14, playing ? .medium : .regular)

@@ -150,6 +150,8 @@ struct CreatorCursorMedia: Decodable {
     title: String?,
     cover: String?, duration: Int?, pages: [Part]?, upper: Author?, index: Int?, type: Int?,
     attr: Int?
+  let progress_percent: WatchPosition?
+  var watchFraction: Double? { progress_percent?.percentFraction }
   var cnt_info: Counts? = nil
   var pubtime: Int64? = nil
   // The cursor ID and type identify the service row. A 24 row does not turn its

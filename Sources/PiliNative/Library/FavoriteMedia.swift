@@ -142,7 +142,7 @@ enum CloudEntry: Identifiable {
       MediaRow(
         cover: r.cover.flatMap(httpsURL), title: r.title ?? "视频",
         duration: r.duration.flatMap { $0 > 0 ? clockText(Double($0)) : nil },
-        subtitle: r.upper?.name,
+        progress: r.watchFraction, subtitle: r.upper?.name,
         detail: MediaStats.line(views: r.cnt_info?.play, danmaku: r.cnt_info?.danmaku),
         dimmed: !r.sharedSelectable)
     }
