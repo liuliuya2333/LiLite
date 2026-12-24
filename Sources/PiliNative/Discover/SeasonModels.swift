@@ -70,6 +70,10 @@ struct SeasonInfo: Decodable {
       var seen = Set<Int64>()
       let rows = (g.episodes ?? []).filter { $0.id > 0 && seen.insert($0.id).inserted }.map { e in
         var row = e
+        if let position = activeProgress, position.last_ep_id == e.id {
+          row.watchFraction = WatchPosition.fraction(
+            seconds: position.last_time, duration: e.duration.map { Double($0) / 1000 })
+        }
         if let reason = viewingRestriction {
           row.barred = true
           row.accessReason = reason
@@ -121,6 +125,7 @@ struct SeasonInfo: Decodable {
     var catalogPlayable: Bool { canRequestPlayback || canResolveCID }
     var sourceID: Int64?, showTitle: String?, duration: Int?, play: Int?, preview = false,
       barred = false, forbidDownload = false
+    var watchFraction: Double?
     var label: String {
       if let showTitle, !showTitle.isEmpty { return showTitle }
       let n = long_title ?? ""
@@ -222,6 +227,23 @@ struct CourseCatalog: Decodable {
 }
 
 extension CourseCatalog {
+  struct Study {
+    let seconds: Double?
+    let studied: Bool
+
+    func fraction(of duration: Int?) -> Double? {
+      if studied && (seconds ?? 0) == 0 { return 1 }
+      return WatchPosition.fraction(seconds: seconds, duration: duration.map(Double.init))
+    }
+  }
+  var studyByLesson: [Int64: Study] {
+    var result = [Int64: Study]()
+    for item in lessons {
+      result[item.id] = Study(seconds: continueSeconds(for: item), studied: item.studied == true)
+    }
+    return result
+  }
+
   struct LessonGroup: Identifiable { let id: Int, title: String, episodes: [SeasonInfo.Episode] }
   /// V2 uses real sections, or a single default section divided by 1-based catalogue ranges.
   /// Only carry restrictions between matching lesson identities; never turn a refused V1 entry into a playable one.

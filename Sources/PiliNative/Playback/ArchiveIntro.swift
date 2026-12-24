@@ -71,6 +71,8 @@ struct ArchiveRelatedList: View {
   @State private var items: [Video] = []
   @State private var failed = false
   @State private var loaded = false
+  @State private var contentKey: String?
+  private var listKey: String { "\(bvid):\(accounts.state.owner(.role(.recommend)) ?? "")" }
   var body: some View {
     // Always keep a concrete container: an empty Group would never run the load task. Lazy, so
     // the forty rows (cover, link and menu each) are built as they scroll in, not all at once
@@ -93,7 +95,7 @@ struct ArchiveRelatedList: View {
         }
       }
     }.frame(maxWidth: .infinity, alignment: .leading)
-    .task(id: "\(bvid):\(accounts.state.owner(.role(.recommend)) ?? "")") { await load() }
+    .task(id: listKey) { await load() }
     .environment(\.discoveryCardRemoval, { change in
       items.removeAll { v in v.bvid == change.archive || (change.creator != nil && v.owner?.mid == change.creator) }
     })
@@ -101,6 +103,13 @@ struct ArchiveRelatedList: View {
   @MainActor private func load() async {
     guard enabled else { items = []; return }
     let owner = accounts.state.owner(.role(.recommend)) ?? ""
+    let requestKey = listKey
+    if contentKey != requestKey {
+      items = []
+      failed = false
+      loaded = false
+      contentKey = requestKey
+    }
     do {
       let list = try await BiliAPI.shared.read(
         "/x/web-interface/archive/related", ["bvid": bvid], expectedAccount: owner, as: [Video].self)
@@ -111,11 +120,12 @@ struct ArchiveRelatedList: View {
       }
       let filtered = await withTaskCancellationHandler { await filtering.value } onCancel: { filtering.cancel() }
       try Task.checkCancellation()
+      guard contentKey == requestKey, requestKey == listKey else { return }
       items = filtered
       failed = false
       loaded = true
     } catch {
-      if !Task.isCancelled { failed = true; loaded = true }
+      if !Task.isCancelled, contentKey == requestKey, requestKey == listKey { failed = true; loaded = true }
     }
   }
 }

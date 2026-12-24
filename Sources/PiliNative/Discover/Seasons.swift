@@ -69,6 +69,7 @@ struct EpisodePlayer: View {
   var course = false
   var initialSeconds: Double? = nil
   var sequence: [SeasonInfo.Episode] = []
+  var studyByLesson: [Int64: CourseCatalog.Study] = [:]
   var queueEnd: CloudAdvance? = nil
   var queueStep: CloudStep? = nil
   @State private var following: SeasonInfo.Episode?
@@ -135,7 +136,8 @@ struct EpisodePlayer: View {
       let heading = Int(e.title) != nil ? "第 \(e.title) \(course ? "课" : "集")" : e.title
       return PlayerEpisodeCard(
         id: "e\(e.id)", cover: e.cover.flatMap(httpsURL), heading: heading,
-        title: long.isEmpty ? e.label : long, current: e.id == current.id
+        title: long.isEmpty ? e.label : long, current: e.id == current.id,
+        progress: course ? studyByLesson[e.id]?.fraction(of: e.duration) : e.watchFraction
       ) { try await choose(e) }
     }
   }

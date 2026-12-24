@@ -295,7 +295,7 @@ struct ProfileFullHistory: View {
       cover: row.cover, title: row.title,
       badge: record.is_fav == 1 ? "已收藏" : record.badge,
       duration: record.duration.flatMap { $0 > 0 ? clockText(Double($0)) : nil },
-      progress: record.progress == -1 ? 1 : row.progress,
+      progress: row.progress,
       subtitle: row.caption,
       detail: [progress, date ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
   }

@@ -1,6 +1,22 @@
 import SwiftUI
 
-/// The one list row for videos, episodes, favourites, history and similar media across the app:
+extension View {
+  func coverProgress(_ fraction: Double?) -> some View {
+    overlay(alignment: .bottom) {
+      if let fraction, fraction.isFinite, fraction > 0 {
+        let value = min(1, fraction)
+        Capsule().fill(Color.accentColor)
+          .frame(height: 3)
+          .scaleEffect(x: value, y: 1, anchor: .leading)
+          .allowsHitTesting(false)
+          .accessibilityElement().accessibilityLabel("观看进度")
+          .accessibilityValue("\(Int((value * 100).rounded()))%")
+      }
+    }
+  }
+}
+
+/// A list row for videos, episodes, favourites, history and similar media with
 /// a 16:9 thumbnail (duration, watch progress and an optional corner badge), a two-line title,
 /// and up to two quiet secondary lines pinned to the bottom of the thumbnail's height.
 struct MediaRow<Accessory: View>: View {
@@ -37,15 +53,7 @@ struct MediaRow<Accessory: View>: View {
               .padding(5)
           }
         }
-        .overlay(alignment: .bottom) {
-          if let progress, progress > 0 {
-            GeometryReader { g in
-              Capsule().fill(Color.accentColor)
-                .frame(width: g.size.width * min(1, progress), height: 3)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-            }
-          }
-        }
+        .coverProgress(progress)
         .clipShape(RoundedRectangle(cornerRadius: NativeGlass.thumbRadius, style: .continuous))
         .opacity(dimmed ? 0.5 : 1)
       VStack(alignment: .leading, spacing: 2) {

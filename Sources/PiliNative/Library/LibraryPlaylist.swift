@@ -30,6 +30,14 @@ extension CloudEntry {
       }
     }
   }
+  var queueProgress: Double? {
+    switch self {
+    case .later(let item): item.watchFraction
+    case .video(let video): video.watchFraction
+    case .sharedItem(let item): item.watchFraction
+    case .favorite: nil
+    }
+  }
   var queueSubtitle: String {
     let author: String?
     let seconds: Int?
@@ -216,6 +224,7 @@ private struct CloudQueuePanel: View {
                 }
               } label: {
                 MediaRow(cover: slot.item.queueCover, title: slot.item.title,
+                  progress: slot.item.queueProgress,
                   subtitle: slot.item.queueSubtitle, dimmed: slot.item.queueTarget == nil, thumbWidth: 120) {
                   if list.current?.item.id == slot.item.id {
                     Image(systemName: "waveform").foregroundStyle(.tint)

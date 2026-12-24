@@ -83,6 +83,17 @@ extension ListenTrack {
   private var owner: String?
   var hydrated: (() -> Void)?
   private var hidden = Set<String>()
+  func watchFraction(for track: ListenTrack, account: String?) -> Double? {
+    guard usesListener, let account, owner == account,
+      let row = records[track.bvid], row.item.itemType == 1,
+      row.parts.count <= 1, row.item.subID.count <= 1,
+      row.item.subID.allSatisfy({ $0 == track.cid }),
+      row.parts.allSatisfy({ $0.subID == track.cid }),
+      row.lastPart == 0 || row.lastPart == track.cid || row.lastPart == row.parts.first.map({ Int64($0.page) }),
+      row.progress <= row.arc.duration
+    else { return nil }
+    return WatchPosition.fraction(seconds: Double(row.progress), duration: Double(row.arc.duration))
+  }
   func reset() {
     epoch = UUID()
     tracks = []

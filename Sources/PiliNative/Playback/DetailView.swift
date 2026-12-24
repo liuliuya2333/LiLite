@@ -112,7 +112,7 @@ struct DetailView: View {
       guard let target = entry.playable(by: video.owner?.name) else { return nil }
       return PlayerEpisodeCard(
         id: "s\(target.bvid)", cover: target.cover, heading: "第 \(index + 1) 个", title: target.title,
-        current: target.bvid == video.bvid
+        current: target.bvid == video.bvid, progress: target.watchFraction
       ) { if target.bvid != video.bvid { following = target } }
     }
   }

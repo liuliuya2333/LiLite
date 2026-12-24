@@ -71,8 +71,7 @@ struct CourseDetail: View {
   @State private var course: Course?
   @State private var favored: Bool?
   @State private var lastEpisode: Int64?
-  @State private var studyTimes = [Int64: Double]()
-  @State private var studied = Set<Int64>()
+  @State private var studyByLesson = [Int64: CourseCatalog.Study]()
   @State private var displayedMain: String?
   @State private var busy = false
   @State private var revision = 0
@@ -282,25 +281,26 @@ struct CourseDetail: View {
   }
   private func lessonLabel(_ e: SeasonInfo.Episode) -> some View {
     let length = e.duration.flatMap { $0 > 0 ? Double($0) : nil }
-    let studiedTime = studyTimes[e.id] ?? 0
+    let position = studyByLesson[e.id]
+    let studiedTime = position?.seconds ?? 0
     let note = [
       e.isLiveCourse ? "直播课"
         : (e.accessReason ?? ((e.barred || (e.cid <= 0 && !e.canResolveCID)) ? "暂不可播放" : nil)),
       e.play.map { Int64($0).formatted(.number.notation(.compactName)) + "次播放" },
     ].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-    let study = studiedTime > 0 ? "学至 " + clockText(studiedTime) : studied.contains(e.id) ? "已学习" : nil
+    let study = studiedTime > 0 ? "学至 " + clockText(studiedTime) : position?.studied == true ? "已学习" : nil
     return MediaRow(
       cover: e.cover.flatMap(httpsURL), title: e.label,
       badge: e.preview ? "试看" : e.badge,
       duration: length.map { clockText($0) },
-      progress: length.map { studied.contains(e.id) && studiedTime == 0 ? 1 : studiedTime / $0 },
+      progress: position?.fraction(of: e.duration),
       subtitle: note, detail: study, thumbWidth: 128)
   }
   private func player(_ e: SeasonInfo.Episode, _ c: Course) -> some View {
     EpisodePlayer(
-      episode: e, course: true, initialSeconds: studyTimes[e.id],
+      episode: e, course: true, initialSeconds: studyByLesson[e.id]?.seconds,
       sequence: (c.groups.first { $0.episodes.contains(where: { $0.id == e.id }) }?.episodes
-        ?? c.lessons), seasonTitle: c.title,
+        ?? c.lessons), studyByLesson: studyByLesson, seasonTitle: c.title,
       seasonID: c.season_id)
   }
   @MainActor private func load() async {
@@ -312,8 +312,7 @@ struct CourseDetail: View {
     error = nil
     favored = nil
     lastEpisode = nil
-    studyTimes = [:]
-    studied = []
+    studyByLesson = [:]
     do {
       let c = try await BiliAPI.shared.courseCatalog(id, byEpisode: byEpisode, videoOwner: v)
       try Task.checkCancellation()
@@ -329,10 +328,7 @@ struct CourseDetail: View {
       }
       if let tracker {
         lastEpisode = tracker.user_status?.progress?.last_ep_id
-        for item in tracker.lessons {
-          if item.studied == true { studied.insert(item.id) }
-          if let value = tracker.continueSeconds(for: item) { studyTimes[item.id] = value }
-        }
+        studyByLesson = tracker.studyByLesson
       }
       guard !m.isEmpty else { return }
       let value: Int?

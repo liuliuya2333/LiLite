@@ -75,9 +75,7 @@ struct MineHistoryPage: Decodable {
         default: break
         }
       }
-      let played: Double? =
-        (duration ?? 0) > 0
-        ? progress.map { $0 < 0 ? 1 : min(1, Double($0) / Double(duration!)) } : nil
+      let played = WatchPosition(progress).fraction(of: duration)
       let note =
         (kind == "live" && live_status != 1)
         ? "未开播" : (show_title?.isEmpty == false ? show_title : author_name ?? badge)

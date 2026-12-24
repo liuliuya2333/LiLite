@@ -300,6 +300,7 @@ struct VideoLink: View {
       MediaRow(
         cover: video.cover, title: video.title, badge: rank.map { "TOP \($0)" },
         duration: video.duration.map { clockText(Double($0)) },
+        progress: video.watchFraction,
         subtitle: hidesOwner ? MediaStats.published(video.pubdate) : video.owner?.name,
         detail: MediaStats.line(
           views: video.stat?.view, danmaku: video.stat?.danmaku,

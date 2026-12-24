@@ -529,7 +529,8 @@ struct CreatorSpace: View {
   // MARK: Sections
 
   private var sectionKey: String {
-    "\(mid):\(accounts.state.active ?? ""):\(selected?.param ?? ""):\(category ?? ""):\(order):\(hideGoods):\(dynamicPattern):\(loadedKey != nil)"
+    let owners = CreatorQueueOwners(accounts.state).key.joined(separator: ":")
+    return "\(mid):\(owners):\(selected?.param ?? ""):\(category ?? ""):\(order):\(hideGoods):\(dynamicPattern):\(loadedKey != nil)"
   }
 
   @ViewBuilder private func sectionBody(_ tab: CreatorSpaceRecord.Tab, _ data: CreatorSpaceRecord) -> some View {
@@ -948,6 +949,7 @@ private struct SpaceArchiveRow: View {
                   .padding(5)
               }
             }
+            .coverProgress(video.watchFraction)
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
           VStack(alignment: .leading, spacing: 4) {
             Text(video.title).font(.subheadline).foregroundStyle(.primary)

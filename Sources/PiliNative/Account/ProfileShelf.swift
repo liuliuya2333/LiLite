@@ -12,7 +12,8 @@ extension BiliAPI {
         items: response.items.map { v in
           .init(
             id: v.id, title: v.name, caption: v.caption, cover: v.cover,
-            target: v.route.map(ProfileShelfItem.Target.link) ?? .unavailable(v.id))
+            target: v.route.map(ProfileShelfItem.Target.link) ?? .unavailable(v.id),
+            progress: v.watchFraction)
         }, next: response.next, reportedTotal: response.reportedTotal)
     case .favorite, .subscribed:
       struct PageData: Decodable {
@@ -93,7 +94,7 @@ struct ProfileShelf: View {
                   .overlay(alignment: .bottom) {
                     // Plain shapes: a system ProgressView per thumbnail was a platform view each,
                     // and the first one drawn set the GPU renderer up on the main thread.
-                    if let v = row.progress {
+                    if let v = row.progress, v > 0 {
                       Rectangle().fill(Color.accentColor)
                         .frame(height: 3)
                         .scaleEffect(x: min(1, max(0, v)), y: 1, anchor: .leading)

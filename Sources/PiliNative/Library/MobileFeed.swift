@@ -6,7 +6,8 @@ struct MobileFeed: Decodable {
     let video: Video?
     enum K: String, CodingKey {
       case three_point_v2, uri, bvid, title, cover, card_goto, can_play, ad_info, param,
-        player_args, args, rcmd_reason, desc_button, cover_left_text_1, cover_left_text_2, stat
+        player_args, args, rcmd_reason, desc_button, cover_left_text_1, cover_left_text_2, stat,
+        progress_percent
     }
     struct Player: Decodable { let aid: ServiceID?, cid: ServiceID?, duration: Int? }
     struct Args: Decodable { let up_id: ServiceID?, up_name: String?, tname: String? }
@@ -62,6 +63,7 @@ struct MobileFeed: Decodable {
       row.recommendGoto = goto
       row.recommendResource = param
       row.recommendMenu = try? c.decode([Video.FeedMenu].self, forKey: .three_point_v2)
+      row.progress_percent = try? c.decode(WatchPosition.self, forKey: .progress_percent)
       video = row
     }
   }

@@ -677,6 +677,7 @@ struct PlayerEpisodeCard: Identifiable {
   let heading: String
   let title: String
   let current: Bool
+  var progress: Double? = nil
   let select: @MainActor () async throws -> Void
 }
 
@@ -723,6 +724,7 @@ struct PlayerEpisodeStrip: View {
           if busy == card.id { ProgressView().tint(.white) }
         }
         .frame(width: 140, height: 79)
+        .coverProgress(card.progress)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay {
           if card.current {

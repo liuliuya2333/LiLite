@@ -266,6 +266,7 @@ struct ListenView: View {
         HStack(spacing: 10) {
           SiteThumbnail(url: httpsURL(t.cover)) { $0.resizable().scaledToFill() } placeholder: { Color.clear }
             .frame(width: 64, height: 40).background(.quaternary)
+            .coverProgress(local ? nil : catalog.watchFraction(for: t, account: accounts.state.active))
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
           VStack(alignment: .leading, spacing: 2) {
             Text(t.title).font(.subheadline.weight(playing ? .semibold : .regular)).lineLimit(1)
