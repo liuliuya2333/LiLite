@@ -9,6 +9,10 @@ struct MPVSnapshot {
   var speed = 1.0
   var paused = true
   var buffering = false
+  /// mpv's own word that time stands still: loading, seeking, paused or short of data.
+  var idle = true
+  /// The file's first picture and sound have come out.
+  var started = false
   var cacheEnd = 0.0
   var width: Int64 = 0
   var height: Int64 = 0
@@ -70,7 +74,7 @@ final class MPVCore: @unchecked Sendable {
     for property in ["time-pos", "duration", "speed", "demuxer-cache-time"] {
       mpv_observe_property(handle, 0, property, MPV_FORMAT_DOUBLE)
     }
-    for property in ["pause", "paused-for-cache", "eof-reached"] {
+    for property in ["pause", "paused-for-cache", "eof-reached", "core-idle"] {
       mpv_observe_property(handle, 0, property, MPV_FORMAT_FLAG)
     }
     mpv_observe_property(handle, 0, "video-out-params", MPV_FORMAT_NODE)
@@ -204,6 +208,7 @@ final class MPVCore: @unchecked Sendable {
     snapshot.cacheEnd = number("demuxer-cache-time", fallback: snapshot.cacheEnd)
     snapshot.paused = flag("pause", fallback: snapshot.paused)
     snapshot.buffering = flag("paused-for-cache", fallback: snapshot.buffering)
+    snapshot.idle = flag("core-idle", fallback: snapshot.idle)
     var params = mpv_node()
     if mpv_get_property(handle, "video-out-params", MPV_FORMAT_NODE, &params) >= 0 {
       updateVideoSize(params)
@@ -250,6 +255,7 @@ final class MPVCore: @unchecked Sendable {
         }
         urgent = true
       case MPV_EVENT_PLAYBACK_RESTART:
+        snapshot.started = true
         if let target = seekTarget {
           var actual = 0.0
           if mpv_get_property(handle, "time-pos", MPV_FORMAT_DOUBLE, &actual) >= 0,
@@ -282,6 +288,11 @@ final class MPVCore: @unchecked Sendable {
           switch name {
           case "pause": snapshot.paused = flag
           case "paused-for-cache": snapshot.buffering = flag
+          case "core-idle":
+            // The position was read while it stood still; count on from now, not from then.
+            if snapshot.idle, !flag { snapshot.positionHost = ProcessInfo.processInfo.systemUptime }
+            snapshot.idle = flag
+            urgent = true
           case "eof-reached": snapshot.ended = flag
           default: break
           }

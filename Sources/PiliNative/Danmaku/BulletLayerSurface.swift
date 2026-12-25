@@ -30,6 +30,9 @@ struct BulletLayerSurface: UIViewRepresentable {
     private weak var player: (any PlaybackEngine)?
     private weak var inspector: BulletInspector?
     private var sync: CALayer?
+    /// Holds every bullet back until the video has begun: over the black of a loading player they
+    /// only hung in place. A stall later on leaves them where they are, like the picture.
+    private let stage = CALayer()
     private var timer: Any?
     private var itemWatch: AnyCancellable?
     private var stateWatch: AnyCancellable?
@@ -42,6 +45,8 @@ struct BulletLayerSurface: UIViewRepresentable {
     override init(frame: CGRect) {
       super.init(frame: frame)
       isOpaque = false; backgroundColor = .clear; clipsToBounds = true; isUserInteractionEnabled = false
+      stage.opacity = 0
+      layer.addSublayer(stage)
     }
     required init?(coder: NSCoder) { nil }
     func configure(_ next: BulletScene?, _ source: (any PlaybackEngine)?, _ picker: BulletInspector?, _ frequency: Int) {
@@ -80,7 +85,7 @@ struct BulletLayerSurface: UIViewRepresentable {
       super.layoutSubviews()
       guard lastSize != bounds.size else { return }
       lastSize = bounds.size
-      CATransaction.begin(); CATransaction.setDisableActions(true); sync?.frame = bounds; CATransaction.commit()
+      CATransaction.begin(); CATransaction.setDisableActions(true); stage.frame = bounds; sync?.frame = bounds; CATransaction.commit()
       clearRows(); refresh()
     }
     private func attachItem() {
@@ -90,9 +95,12 @@ struct BulletLayerSurface: UIViewRepresentable {
       guard let item, let player else { return }
       let timing: CALayer = (item as? AVPlayerItem).map { AVSynchronizedLayer(playerItem: $0) } ?? CALayer()
       boundItem = item
-      timing.frame = bounds; layer.addSublayer(timing); sync = timing
-      if player.engineKind == .mpv { stateWatch = player.statePublisher.sink { [weak self] _ in self?.syncClock() } }
+      timing.frame = bounds; stage.addSublayer(timing); sync = timing
+      if player.engineKind == .mpv {
+        stateWatch = player.statePublisher.sink { [weak self] _ in self?.syncClock(); self?.reveal() }
+      }
       syncClock()
+      reveal(animated: false)
       timer = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] _ in
         MainActor.assumeIsolated { self?.refresh() }
       }
@@ -201,6 +209,15 @@ struct BulletLayerSurface: UIViewRepresentable {
     func close() {
       detachItem(); itemWatch = nil; picks = nil; inspector = nil; scene = nil; player = nil
     }
+    private func reveal(animated: Bool = true) {
+      let target: Float = player?.playbackStarted == true ? 1 : 0
+      guard stage.opacity != target else { return }
+      CATransaction.begin()
+      CATransaction.setDisableActions(!animated || target == 0)
+      CATransaction.setAnimationDuration(0.3)
+      stage.opacity = target
+      CATransaction.commit()
+    }
     /// mpv's position arrives in steps and is extrapolated in between, so it wobbles by tens of
     /// milliseconds. Re-anchoring the bullets' timebase to it on every tick (four times a second,
     /// and on every state change) moved every bullet on screen by that wobble: dense episodes
@@ -229,6 +246,7 @@ struct BulletLayerSurface: UIViewRepresentable {
     private func refresh() {
       guard let scene, let item = boundItem, item === player?.playbackItem, bounds.width > 0 else { return }
       syncClock()
+      reveal()
       let now = player?.currentTime().seconds ?? 0
       guard now.isFinite else { return }
       let plan = scene.plan

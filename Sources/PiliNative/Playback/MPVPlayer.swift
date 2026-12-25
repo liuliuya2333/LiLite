@@ -39,6 +39,7 @@ import UIKit
   var playbackItem: AnyObject? { currentItem }
   var playbackDuration: Double { state.duration }
   var playbackSize: CGSize { CGSize(width: Int(state.width), height: Int(state.height)) }
+  var playbackStarted: Bool { state.started && playbackReady }
   var playbackReady: Bool { state.loaded && state.failure == nil && currentItem != nil }
   var playbackBuffers: [ClosedRange<Double>] {
     state.cacheEnd > state.position ? [state.position...state.cacheEnd] : []
@@ -74,7 +75,8 @@ import UIKit
   }
   var isExternalPlaybackActive: Bool { false }
   var timeControlStatus: AVPlayer.TimeControlStatus {
-    state.paused || state.ended ? .paused : state.buffering || !state.loaded ? .waitingToPlayAtSpecifiedRate : .playing
+    state.paused || state.ended ? .paused
+      : state.buffering || state.idle || !state.loaded ? .waitingToPlayAtSpecifiedRate : .playing
   }
   override init() {
     let client = MPVCore()
@@ -129,10 +131,10 @@ import UIKit
     guard let item = currentItem, next.generation == item.generation else { return }
     let priorFailure = state.failure
     let changed = state.paused != next.paused || state.speed != next.speed
-      || state.buffering != next.buffering || state.loaded != next.loaded || state.ended != next.ended
+      || state.buffering != next.buffering || state.idle != next.idle || state.started != next.started || state.loaded != next.loaded || state.ended != next.ended
       || state.width != next.width || state.height != next.height || priorFailure != next.failure
     state = next
-    if changed { changes.send() }
+    if changed { changes.send(); picture?.update() }
     onUpdate?()
     if let failure = next.failure, priorFailure != failure { onFailure?(failure) }
     if next.ended && !ended { ended = true; onEnd?() }

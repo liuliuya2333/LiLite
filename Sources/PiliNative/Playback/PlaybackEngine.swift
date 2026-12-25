@@ -17,6 +17,8 @@ enum PlaybackEngineKind: String, CaseIterable {
   var playbackDuration: Double { get }
   var playbackSize: CGSize { get }
   var playbackReady: Bool { get }
+  /// The current item has shown its first picture; being ready can come seconds earlier.
+  var playbackStarted: Bool { get }
   var playbackBuffers: [ClosedRange<Double>] { get }
   var itemPublisher: AnyPublisher<AnyObject?, Never> { get }
   var statePublisher: AnyPublisher<Void, Never> { get }
@@ -59,6 +61,7 @@ extension AVPlayer: PlaybackEngine {
   var playbackDuration: Double { currentItem?.duration.seconds ?? 0 }
   var playbackSize: CGSize { currentItem?.presentationSize ?? .zero }
   var playbackReady: Bool { currentItem?.status == .readyToPlay }
+  var playbackStarted: Bool { playbackReady }
   var playbackBuffers: [ClosedRange<Double>] {
     (currentItem?.loadedTimeRanges ?? []).compactMap {
       let range = $0.timeRangeValue
