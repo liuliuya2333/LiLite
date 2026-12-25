@@ -47,7 +47,7 @@ with (base/(mode+'.lock')).open('a+b') as lock:
     ass = Path(subprocess.check_output(['python3', str(kit/'build-subtitles.py'), mode], text=True).strip())
     ismac = sys.platform == 'darwin'
     sdk = Path((mode == 'ios' and os.environ.get('PILI_IOS_SDK')) or (subprocess.check_output(['xcrun', '--sdk', sdkname, '--show-sdk-path'], text=True).strip() if ismac else str(Path.home()/'.swiftpm/swift-sdks/darwin.artifactbundle/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk')))
-    patches = [kit/'patches/mpv-0.41.0-ios-chroma.patch', kit/'patches/mpv-0.41.0-render-caps.patch']
+    patches = [kit/'patches/mpv-0.41.0-ios-chroma.patch', kit/'patches/mpv-0.41.0-render-caps.patch', kit/'patches/mpv-0.41.0-host-audio-session.patch']
     key = hashlib.sha256((digest(__file__)+"".join(digest(p) for p in patches)+str(ff)+str(ass)+str(sdk)).encode()).hexdigest()[:16]
     out = base/(mode+'-'+key)
     prefix = out/'vendor'

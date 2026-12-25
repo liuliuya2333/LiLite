@@ -29,6 +29,7 @@ import UIKit
   private var picture: MPVPiPSession?
   private var preferredHardware = "videotoolbox"
   private var inactive = false
+  private let audioHold = UUID()
   var backgroundOverride: Bool?
   var audioOnly = false { didSet { updateVideoTrack() } }
   var onUpdate: (() -> Void)?
@@ -121,6 +122,8 @@ import UIKit
   deinit {
     MainActor.assumeIsolated { picture?.invalidate() }
     for token in notifications { NotificationCenter.default.removeObserver(token) }
+    let hold = audioHold
+    MainActor.assumeIsolated { PlaybackAudioSession.shared.release(hold) }
     let client = core
     client.stop()
     renderer.close { client.shutdown() }
@@ -135,7 +138,11 @@ import UIKit
     if changed { changes.send() }
     onUpdate?()
     if let failure = next.failure, priorFailure != failure { onFailure?(failure) }
-    if next.ended && !ended { ended = true; onEnd?() }
+    if next.ended && !ended {
+      ended = true
+      PlaybackAudioSession.shared.coverGap()
+      onEnd?()
+    }
     if !next.ended { ended = false }
   }
   func load(video: String, audio: String?, reference: URL, start: Double, autoplay: Bool,
@@ -204,8 +211,7 @@ import UIKit
     changes.send()
   }
   private func activateAudio() {
-    try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-    try? AVAudioSession.sharedInstance().setActive(true)
+    try? PlaybackAudioSession.shared.activate(audioHold, mode: .moviePlayback)
   }
   private func didPlay() {
     ListenQueue.shared.yieldPlaybackToVideo()
@@ -232,6 +238,7 @@ import UIKit
   func stop() {
     cancelInterruption()
     core.stop()
+    PlaybackAudioSession.shared.release(audioHold)
     currentItem = nil
     state = MPVSnapshot()
     picture?.stopPlayback()
@@ -267,6 +274,7 @@ import UIKit
   }
   func removeTimeObserver(_ observer: Any) { (observer as? ClockToken)?.timer?.invalidate() }
   func cancelInterruption() {
+    PlaybackAudioSession.shared.cancelReclaim(audioHold)
     interruptedItem = nil
     resumeRate = 0
     backgroundItem = nil
@@ -278,10 +286,20 @@ import UIKit
       let item = currentItem
       let speed = rate
       pause()
-      if speed > 0 { interruptedItem = item; resumeRate = speed }
+      if speed > 0 {
+        interruptedItem = item
+        resumeRate = speed
+        guard continuesInBackground else { return }
+        PlaybackAudioSession.shared.reclaim(audioHold, mode: .moviePlayback) { [weak self] in
+          guard let self, let item, item === self.interruptedItem, item === self.currentItem else { return }
+          self.playImmediately(atRate: speed)
+        }
+      }
     case .outputLost: pause()
     case .appInactive: break
     case .recommendation(let allowed):
+      // Advice against resuming still leaves the short attempts to take the sound back running.
+      if !allowed, PlaybackAudioSession.shared.isReclaiming(audioHold) { return }
       let item = interruptedItem
       let speed = resumeRate
       cancelInterruption()

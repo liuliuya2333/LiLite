@@ -9,7 +9,7 @@ Run `python3 Native/MediaKit/build-mpv.py` from the repository root under WSL (P
 - mpv 0.41.0, LGPL 2.1+, `-Dgpl=false -Dcplayer=false -Dlibmpv=true -Dgl=enabled -Dplain-gl=enabled -Dios-gl=enabled -Daudiounit=enabled`
 - libplacebo 7.360.1, LGPL 2.1+, static color/shader support; Vulkan, its OpenGL backend, shaderc and glslang are disabled. mpv's own OpenGL ES renderer is used
 - fast_float 8.0.2 headers (MIT) supply floating-point parsing for Apple's libc++; Vulkan-Headers 1.4.321 supply headers for libplacebo's disabled-backend stubs, without linking a Vulkan runtime
-- The recipe explicitly enables Objective-C in mpv's Meson project for the iOS AudioUnit and VideoToolbox/OpenGL ES sources; no media behavior is patched
+- The recipe explicitly enables Objective-C in mpv's Meson project for the iOS AudioUnit and VideoToolbox/OpenGL ES sources. `patches/mpv-0.41.0-host-audio-session.patch` leaves the shared `AVAudioSession` to the app (`PlaybackAudioSession.swift`): upstream made it mixable whenever a file opened and deactivated it whenever one closed
 - FFmpeg now includes HTTP/HTTPS/TCP/TLS/data/crypto protocols, SecureTransport, PNG encoding, HLS/Matroska/Ogg demuxers and the audio/video filters required for playback. Existing live/remux/decoder features remain enabled; GPL/nonfree components remain disabled
 
 `PILI_MPV_CACHE` selects the cache root (default `~/.cache/piliplus-native/tools/mpv`); `PILI_MPV_JOBS` controls compilation parallelism (default 8). `PILI_IOS_SDK` and `PILI_IOS_LINKER` follow the existing media recipes. The app and the static media archives share an iOS 17 deployment floor. These archives target device arm64, not the simulator
