@@ -36,6 +36,7 @@ final class MPVCore: @unchecked Sendable {
   private var seeks: [(Bool) -> Void] = []
   private var seekID = UUID()
   private var seekTarget: Double?
+  private var joining = UUID()
 
   init() {
     queue.async(group: initialization) { [self] in initialize() }
@@ -95,6 +96,39 @@ final class MPVCore: @unchecked Sendable {
       self.publish()
     }
   }
+  /// Lets go of the picture while the renderer still answers, before its context is freed. Freed
+  /// first, the video output waits up to 200 ms for a frame nobody draws and holds the player's
+  /// thread meanwhile. Its audio buffer lasts no longer, so a slow handover broke up the sound as
+  /// the app left the screen. Bounded: a busy player falls back to the old order.
+  func dropVideo() {
+    let done = DispatchSemaphore(value: 0)
+    queue.async { [weak self] in
+      if let self, !self.stopped, let handle = self.handle { mpv_set_property_string(handle, "vid", "no") }
+      done.signal()
+    }
+    _ = done.wait(timeout: .now() + .milliseconds(300))
+  }
+  /// Brings the picture back under the running sound. mpv decodes it from the last keyframe up to
+  /// the present and then closes what lag is left; a seek would line both up at once, but empties
+  /// the audio output and keeps it silent until the picture, dropped in the background, has been
+  /// fetched again (0.3 to 1.7 s at 15 Mbit/s). Meanwhile a picture still short of data must not
+  /// pause the sound either.
+  func joinVideo(hardware: String) {
+    let join = UUID()
+    queue.async { [weak self] in
+      guard let self, !self.stopped, let handle = self.handle else { return }
+      self.joining = join
+      mpv_set_property_string(handle, "cache-pause", "no")
+      // Up to 0.3 s of lag per frame instead of a fraction of one: in step within about a second.
+      mpv_set_property_string(handle, "mc", "0.3")
+      let result = pili_mpv_rebind_video(handle, hardware, 1, -1)
+      if result < 0, self.snapshot.loaded { self.snapshot.failure = Self.message(result); self.publish() }
+      self.queue.asyncAfter(deadline: .now() + .seconds(8)) { [weak self] in
+        guard let self, !self.stopped, self.joining == join, let handle = self.handle else { return }
+        mpv_set_property_string(handle, "cache-pause", "yes")
+      }
+    }
+  }
   func rebindVideo(hardware: String, enabled: Bool, position: Double, rate: Double, host: Double) {
     queue.async { [weak self] in
       guard let self, !self.stopped, let handle = self.handle else { return }
@@ -126,6 +160,7 @@ final class MPVCore: @unchecked Sendable {
       self.snapshot.speed = Double(options["speed"] ?? "1") ?? 1
       self.entryID = -1
       self.needsExternalAudio = !(audio ?? "").isEmpty
+      self.joining = UUID()
       for (key, value) in options { mpv_set_property_string(handle, key, value) }
       let code = pili_mpv_load(handle, url, audio ?? "", reference,
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",

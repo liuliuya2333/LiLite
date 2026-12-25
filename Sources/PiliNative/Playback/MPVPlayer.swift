@@ -94,16 +94,25 @@ import UIKit
           if note.name == UIApplication.willResignActiveNotification {
             self.picture?.willResignActive()
             self.inactive = true
+            self.core.dropVideo()
             self.renderer.setSuspended(true)
-            self.core.rebindVideo(hardware: self.preferredHardware == "no" ? "no" : "videotoolbox-copy",
-              enabled: !self.audioOnly && self.picture?.keepsVideo == true, position: position, rate: rate, host: host)
+            let hardware = self.preferredHardware == "no" ? "no" : "videotoolbox-copy"
+            let shown = !self.audioOnly && self.picture?.keepsVideo == true
+            if shown, rate > 0 { self.core.joinVideo(hardware: hardware) }
+            else { self.core.rebindVideo(hardware: hardware, enabled: shown, position: position, rate: rate, host: host) }
           } else if note.name == UIApplication.didEnterBackgroundNotification {
             self.picture?.didEnterBackground()
             self.refreshBackgroundPolicy()
           } else if note.name == UIApplication.didBecomeActiveNotification {
             self.inactive = false
+            self.core.dropVideo()
             self.renderer.setSuspended(false)
-            self.core.rebindVideo(hardware: self.preferredHardware, enabled: !self.audioOnly, position: position, rate: rate, host: host)
+            // Playing, or paused only for the background and about to go on: the sound comes first.
+            let resumes = self.backgroundRate > 0 && self.backgroundItem === self.currentItem
+            if !self.audioOnly, rate > 0 || resumes { self.core.joinVideo(hardware: self.preferredHardware) }
+            else {
+              self.core.rebindVideo(hardware: self.preferredHardware, enabled: !self.audioOnly, position: position, rate: rate, host: host)
+            }
             self.picture?.didBecomeActive()
             PlaybackSleepTimer.shared.check()
             let item = self.backgroundItem
@@ -166,7 +175,7 @@ import UIKit
     let options = [
       "hwdec": inactive && preferredHardware != "no" ? "videotoolbox-copy" : preferredHardware,
       "sws-fast": "yes", "sws-scaler": "bilinear",
-      "cache": "yes", "cache-secs": String(format: "%.3f", seconds),
+      "cache": "yes", "cache-pause": "yes", "cache-secs": String(format: "%.3f", seconds),
       "demuxer-hysteresis-secs": String(format: "%.3f", seconds / 1.5),
       "demuxer-max-bytes": String(max(1024 * 1024, buffer)),
       "demuxer-max-back-bytes": String(buffer), "speed": String(normalSpeed),
