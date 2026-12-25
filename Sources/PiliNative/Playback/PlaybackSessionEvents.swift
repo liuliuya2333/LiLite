@@ -45,8 +45,14 @@ import UIKit
       }
     }
     observe(AVAudioSession.routeChangeNotification) { n in
-      (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? NSNumber)?.uintValue
-        == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue ? .outputLost : nil
+      guard (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? NSNumber)?.uintValue
+        == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return nil }
+      // Another app opening the microphone moves a Bluetooth headset to its call profile, which
+      // also counts as the old output going away. Pause only when the sound would now come out
+      // of the phone itself.
+      let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
+      let phone: Set<AVAudioSession.Port> = [.builtInSpeaker, .builtInReceiver]
+      return outputs.contains { !phone.contains($0.portType) } ? nil : .outputLost
     }
   }
   func close() {
@@ -66,6 +72,9 @@ import UIKit
   static let shared = VideoInterruptionRecovery()
   private let registered = NSHashTable<AVPlayer>.weakObjects()
   private weak var lastPlayer: AVPlayer?, lastItem: AVPlayerItem?
+  private let audioHold = UUID()
+  /// Whether any system player (a video, a live room) is sounding right now.
+  var anyPlaying: Bool { registered.allObjects.contains { $0.rate > 0 } }
   private var record = PlaybackInterruptionIntent<ObjectIdentifier>()
   private var events: PlaybackSessionEvents?
   private var rateObserver: NSObjectProtocol?
@@ -105,6 +114,7 @@ import UIKit
   }
   func clear(_ p: AVPlayer? = nil) {
     guard p == nil || p === lastPlayer else { return }
+    PlaybackAudioSession.shared.cancelReclaim(audioHold)
     record.cancel()
     lastPlayer = nil
     lastItem = nil
@@ -114,9 +124,18 @@ import UIKit
     case .systemInterruption:
       guard let p = lastPlayer, let item = lastItem, p.currentItem === item else { clear(); return }
       record.interrupt(ObjectIdentifier(item))
+      guard record.interrupted, VideoTransport.continuesInBackground(p) else { return }
+      PlaybackAudioSession.shared.reclaim(audioHold, mode: .moviePlayback) { [weak self] in
+        guard let self else { return }
+        self.sessionChanged(.recommendation(true))
+        // A system player keeps the session by itself while it plays.
+        PlaybackAudioSession.shared.release(self.audioHold)
+      }
     case .appInactive, .outputLost: clear()
     case let .recommendation(allowed):
       guard record.interrupted else { return }
+      // Advice against resuming still leaves the short attempts to take the sound back running.
+      if !allowed, PlaybackAudioSession.shared.isReclaiming(audioHold) { return }
       guard let p = lastPlayer, let item = lastItem, p.currentItem === item,
         item.status == .readyToPlay,
         let speed = record.finish(ObjectIdentifier(item), allowed: allowed),

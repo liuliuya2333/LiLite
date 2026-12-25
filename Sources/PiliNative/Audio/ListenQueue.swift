@@ -103,6 +103,7 @@ struct ListenTrack: Codable, Identifiable, Equatable {
   private var audioBridge: DashBridge?
   private var legacyBridge: LegacyDURLPlayback?
   private let player = AVPlayer()
+  private let audioHold = UUID()
   private var epoch = UUID(), scope = ""
   private var task: Task<Void, Never>?, loader: MediaLoader?, periodic: Any?,
     end: NSObjectProtocol?
@@ -303,6 +304,7 @@ struct ListenTrack: Codable, Identifiable, Equatable {
   func pause() {
     if afterRestore({ self.pause() }) { return }
     interruptionGate.invalidate()
+    PlaybackAudioSession.shared.cancelReclaim(audioHold)
     persist(final: true)
     wantsSound = false
     player.pause()
@@ -317,7 +319,7 @@ struct ListenTrack: Codable, Identifiable, Equatable {
       if let t = tracks.first { playRow(t, local: true) }
       return
     }
-    do { try AVAudioSession.sharedInstance().setActive(true) }
+    do { try PlaybackAudioSession.shared.activate(audioHold, mode: .default) }
     catch { pause(); issue = error.localizedDescription; return }
     wantsSound = true
     if loading { return }
@@ -459,9 +461,7 @@ struct ListenTrack: Codable, Identifiable, Equatable {
         let source = try await BiliAPI.shared.listeningMedia(
           track, owner: owner, videoOwner: state.owner(.role(.video)))
         guard epoch == token, !Task.isCancelled else { return }
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .default)
-        if wantsSound { try session.setActive(true) }
+        if wantsSound { try PlaybackAudioSession.shared.activate(audioHold, mode: .default) }
         media = source
         if track.songID == nil {
           var fields = ["cid": String(track.cid), "type": "3", "bvid": track.bvid]
@@ -646,6 +646,7 @@ struct ListenTrack: Codable, Identifiable, Equatable {
     ) { [weak self] _ in
       Task { @MainActor in
         guard let self, self.epoch == token, self.player.currentItem === item else { return }
+        PlaybackAudioSession.shared.coverGap()
         if PlaybackSleepTimer.shared.didFinish(self.player) {
           self.pause()
           return
@@ -681,7 +682,14 @@ struct ListenTrack: Codable, Identifiable, Equatable {
         self.player.pause()
         self.playing = false
         self.metadata()
+        guard self.interruptionGate.wasPlaying else { return }
+        PlaybackAudioSession.shared.reclaim(self.audioHold, mode: .default) { [weak self] in
+          guard let self, self.epoch == gen, self.interruptionGate.finish(shouldResume: true) else { return }
+          self.resume()
+        }
       case let .recommendation(allowed):
+        // Advice against resuming still leaves the short attempts to take the sound back running.
+        if !allowed, PlaybackAudioSession.shared.isReclaiming(self.audioHold) { return }
         if self.interruptionGate.finish(shouldResume: allowed) { self.resume() }
       case .outputLost:
         self.pause()
@@ -722,7 +730,6 @@ struct ListenTrack: Codable, Identifiable, Equatable {
     rateObserver = nil
     sessionEvents?.close()
     sessionEvents = nil
-    let owned = systemMedia.ownsSession
     systemMedia.close()
     partsTask?.cancel()
     partsTask = nil
@@ -736,9 +743,8 @@ struct ListenTrack: Codable, Identifiable, Equatable {
     wantsSound = false
     if let periodic { player.removeTimeObserver(periodic) }
     periodic = nil
-    if current != nil && owned {
-      try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-    }
+    // Not closed at once: the next track, or the video that takes over, asks for it again.
+    PlaybackAudioSession.shared.release(audioHold)
     current = nil
     clock = 0
     duration = 0

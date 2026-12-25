@@ -1,0 +1,33 @@
+--- a/audio/out/ao_audiounit.m
++++ b/audio/out/ao_audiounit.m
+@@ -115,14 +115,9 @@
+ 
+     MP_VERBOSE(ao, "max channels: %ld, requested: %d\n", maxChannels, (int)ao->channels.num);
+ 
+-    AVAudioSessionCategoryOptions options = 0;
+-    if (!(ao->init_flags & AO_INIT_EXCLUSIVE)) {
+-        options |= AVAudioSessionCategoryOptionMixWithOthers;
+-    }
+-
+-    [instance setCategory:AVAudioSessionCategoryPlayback withOptions:options error:nil];
+-    [instance setMode:AVAudioSessionModeMoviePlayback error:nil];
+-    [instance setActive:YES error:nil];
++    // The host app owns the shared AVAudioSession (PlaybackAudioSession.swift): it chooses the
++    // category and activates it before loading. Upstream made the session mixable here, which
++    // costs the app its Now Playing role.
+     [instance setPreferredOutputNumberOfChannels:prefChannels error:nil];
+ 
+     AudioComponentDescription desc = (AudioComponentDescription) {
+@@ -235,10 +230,8 @@
+     AudioUnitUninitialize(p->audio_unit);
+     AudioComponentInstanceDispose(p->audio_unit);
+ 
+-    [AVAudioSession.sharedInstance
+-        setActive:NO
+-        withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
+-        error:nil];
++    // Not deactivated here: closing one player (or moving on to the next file) would silence
++    // every other player of the app that shares the session.
+ }
+ 
+ static int init(struct ao *ao)

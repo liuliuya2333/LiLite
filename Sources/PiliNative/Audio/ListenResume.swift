@@ -2,7 +2,7 @@ import Foundation
 
 struct ListenInterruptionGate: Equatable {
   private(set) var interrupted = false
-  private var wasPlaying = false
+  private(set) var wasPlaying = false
   mutating func begin(active: Bool) {
     if !interrupted {
       interrupted = true
